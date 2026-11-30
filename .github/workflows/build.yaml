@@ -13,6 +13,7 @@ on:
 
 jobs:
   prepare:
+    if: github.ref_name == 'machine-controller-manager-provider' || startsWith(github.ref_name, 'rel-v')
     uses: gardener/cc-utils/.github/workflows/prepare.yaml@00522ef3e8504bc7be46394a239a390f112336f6 # 1.2883.0
     with:
       mode: ${{ inputs.mode }}
@@ -20,9 +21,12 @@ jobs:
       id-token: write
 
   oci-images:
+    if: github.ref_name == 'machine-controller-manager-provider' || startsWith(github.ref_name, 'rel-v')
     name: Build OCI-Images
     needs:
       - prepare
+      - test
+      - check
     permissions:
       contents: read
       packages: write
