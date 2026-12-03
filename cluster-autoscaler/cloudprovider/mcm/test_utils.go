@@ -31,8 +31,7 @@ import (
 )
 
 var (
-	testNamespace  = "test-namespace"
-	testTaintValue = fmt.Sprint(time.Now().Unix())
+	testNamespace = "test-namespace"
 )
 
 func newMachineDeployments(
@@ -43,7 +42,7 @@ func newMachineDeployments(
 	labels map[string]string,
 ) []*v1alpha1.MachineDeployment {
 	machineDeployments := make([]*v1alpha1.MachineDeployment, machineDeploymentCount)
-	for i := 0; i < machineDeploymentCount; i++ {
+	for i := range machineDeploymentCount {
 		machineDeployment := &v1alpha1.MachineDeployment{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: "machine.sapcloud.io",
@@ -56,6 +55,14 @@ func newMachineDeployments(
 			},
 			Spec: v1alpha1.MachineDeploymentSpec{
 				Replicas: replicas,
+				Template: v1alpha1.MachineTemplateSpec{
+					Spec: v1alpha1.MachineSpec{
+						Class: v1alpha1.ClassSpec{
+							Kind: kindMachineClass,
+							Name: fmt.Sprintf("machineclass-%d", i+1),
+						},
+					},
+				},
 			},
 		}
 		if statusTemplate != nil {
