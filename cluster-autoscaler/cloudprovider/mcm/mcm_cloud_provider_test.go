@@ -378,6 +378,7 @@ func TestForceDeleteNodes(t *testing.T) {
 					nonPreserved := newMachines(1, "fakeID", nil, "machinedeployment-1", "machineset-1", []string{"3"})
 					nonPreserved[0].Name = "machine-2"
 					nonPreserved[0].Spec.ProviderID = "fakeID/i2"
+					nonPreserved[0].Labels[v1alpha1.NodeLabelKey] = "node-2"
 					return append(preserved, nonPreserved...)
 				}(),
 				machineSets:        newMachineSets(1, "machinedeployment-1"),
