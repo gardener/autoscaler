@@ -81,9 +81,10 @@ func GetKubeClientConfig(uri *url.URL) (*kube_rest.Config, error) {
 		}
 
 		if authFile != "" {
-			if kubeConfig, err = kube_client_cmd.NewNonInteractiveDeferredLoadingClientConfig(
+			// FORK-CHANGE: Validate the kubeconfig before constructing the client.
+			if kubeConfig, err = restConfigFromClientConfig(kube_client_cmd.NewNonInteractiveDeferredLoadingClientConfig(
 				&kube_client_cmd.ClientConfigLoadingRules{ExplicitPath: authFile},
-				configOverrides).ClientConfig(); err != nil {
+				configOverrides)); err != nil {
 				return nil, err
 			}
 		} else {
