@@ -14,6 +14,7 @@ import (
 	"k8s.io/utils/pointer"
 
 	"k8s.io/autoscaler/cluster-autoscaler/cloudprovider"
+	"k8s.io/autoscaler/cluster-autoscaler/processors/nodegroupset"
 	"k8s.io/client-go/tools/cache"
 
 	machineinternal "github.com/gardener/machine-controller-manager/pkg/apis/machine"
@@ -30,9 +31,8 @@ import (
 	coreinformers "k8s.io/client-go/informers"
 )
 
-var (
-	testNamespace  = "test-namespace"
-	testTaintValue = fmt.Sprint(time.Now().Unix())
+const (
+	testNamespace = "test-namespace"
 )
 
 func newMachineDeployments(
@@ -43,7 +43,7 @@ func newMachineDeployments(
 	labels map[string]string,
 ) []*v1alpha1.MachineDeployment {
 	machineDeployments := make([]*v1alpha1.MachineDeployment, machineDeploymentCount)
-	for i := 0; i < machineDeploymentCount; i++ {
+	for i := range machineDeploymentCount {
 		machineDeployment := &v1alpha1.MachineDeployment{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: "machine.sapcloud.io",
@@ -56,6 +56,14 @@ func newMachineDeployments(
 			},
 			Spec: v1alpha1.MachineDeploymentSpec{
 				Replicas: replicas,
+				Template: v1alpha1.MachineTemplateSpec{
+					Spec: v1alpha1.MachineSpec{
+						Class: v1alpha1.ClassSpec{
+							Kind: kindMachineClass,
+							Name: fmt.Sprintf("machineclass-%d", i+1),
+						},
+					},
+				},
 			},
 		}
 		if statusTemplate != nil {
@@ -187,6 +195,10 @@ func newNodes(
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name: nodeNames[i],
+				Labels: map[string]string{
+					corev1.LabelInstanceTypeStable: testInstanceType,
+					nodegroupset.LabelWorkerPool:   labelTestPool,
+				},
 			},
 			Spec: corev1.NodeSpec{
 				ProviderID: fmt.Sprintf("%s/i%d", providerIdGenerateName, i+1),
