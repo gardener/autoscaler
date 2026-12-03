@@ -23,7 +23,6 @@ import (
 
 	kube_client "k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
-	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/klog/v2"
 )
 
@@ -40,6 +39,7 @@ func CreateKubeClient(opts config.KubeClientOptions) kube_client.Interface {
 }
 
 // GetKubeConfig returns the rest config from AutoscalingOptions.KubeClientOptions.
+// FORK-CHANGE: Validate kubeconfig authentication before clients can read local credentials or send startup requests.
 func GetKubeConfig(opts config.KubeClientOptions) *rest.Config {
 	var kubeConfig *rest.Config
 	var err error
@@ -47,7 +47,7 @@ func GetKubeConfig(opts config.KubeClientOptions) *rest.Config {
 	if opts.KubeConfigPath != "" {
 		klog.V(1).Infof("Using kubeconfig file: %s", opts.KubeConfigPath)
 		// use the current context in kubeconfig
-		kubeConfig, err = clientcmd.BuildConfigFromFlags("", opts.KubeConfigPath)
+		kubeConfig, err = config.RESTConfigFromKubeconfigFile(opts.KubeConfigPath)
 		if err != nil {
 			klog.Fatalf("%v: %v", failedToBuildConfigErr, err)
 		}
