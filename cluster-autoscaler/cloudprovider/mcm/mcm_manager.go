@@ -43,6 +43,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	utilerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/autoscaler/cluster-autoscaler/config"
 	"k8s.io/autoscaler/cluster-autoscaler/config/dynamic"
 	"k8s.io/autoscaler/cluster-autoscaler/core/scaledown/eligibility"
 	v1appslister "k8s.io/client-go/listers/apps/v1"
@@ -75,7 +76,6 @@ import (
 	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
-	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/klog/v2"
 	kubeletapis "k8s.io/kubelet/pkg/apis"
 	//	"github.com/gardener/machine-controller-manager/pkg/util/provider/"
@@ -196,10 +196,10 @@ func createMCMManagerInternal(discoveryOpts cloudprovider.NodeGroupDiscoveryOpti
 	var namespace = os.Getenv("CONTROL_NAMESPACE")
 
 	// controlKubeconfig is the cluster where the machine objects are deployed
-	controlKubeconfig, err := clientcmd.BuildConfigFromFlags("", "")
+	controlKubeconfig, err := config.RESTConfigFromKubeconfigFile("")
 	if err != nil {
 		controlKubeconfigPath := os.Getenv("CONTROL_KUBECONFIG")
-		controlKubeconfig, err = clientcmd.BuildConfigFromFlags("", controlKubeconfigPath)
+		controlKubeconfig, err = config.RESTConfigFromKubeconfigFile(controlKubeconfigPath)
 		if err != nil {
 			return nil, err
 		}
@@ -256,7 +256,7 @@ func createMCMManagerInternal(discoveryOpts cloudprovider.NodeGroupDiscoveryOpti
 
 		// targetKubeconfig for the cluster for which nodes will be managed
 		targetKubeconfigPath := os.Getenv("TARGET_KUBECONFIG")
-		targetKubeconfig, err := clientcmd.BuildConfigFromFlags("", targetKubeconfigPath)
+		targetKubeconfig, err := config.RESTConfigFromKubeconfigFile(targetKubeconfigPath)
 		if err != nil {
 			return nil, err
 		}
