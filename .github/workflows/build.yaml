@@ -20,9 +20,12 @@ jobs:
       id-token: write
 
   oci-images:
+    if: github.ref_name == 'machine-controller-manager-provider' || startsWith(github.ref_name, 'rel-v')
     name: Build OCI-Images
     needs:
       - prepare
+      - test
+      - check
     permissions:
       contents: read
       packages: write
