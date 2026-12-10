@@ -9,6 +9,7 @@ TOOLS_BIN_DIR := $(TOOLS_DIR)/bin
 GOSEC ?= $(TOOLS_BIN_DIR)/gosec
 
 # Tool Versions
+# Please update the corresponding SHA256 checksums in tools/install-gosec.sh when bumping the version here.
 GOSEC_VERSION ?= v2.25.0
 
 $(GOSEC):
