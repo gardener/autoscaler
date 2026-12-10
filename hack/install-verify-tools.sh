@@ -20,10 +20,10 @@ set -o pipefail
 
 KUBE_ROOT=$(dirname "${BASH_SOURCE}")/..
 
-go install golang.org/x/lint/golint@latest
+go install golang.org/x/lint/golint@6edffad5e6160f5949cdefc81710b2706fbcd4f6 # latest commit, archived repo
 
-go install github.com/tools/godep@latest
+go install github.com/tools/godep@ce0bfadeb516ab23c845a85c4b0eae421ec9614b # latest commit, archived repo
 
-go install github.com/golangci/misspell/cmd/misspell@latest
+go install github.com/golangci/misspell/cmd/misspell@b565578a5ec9b815331bdae8f588021f7696ec6f # v0.8.0
 
 # ex: ts=2 sw=2 et filetype=sh
