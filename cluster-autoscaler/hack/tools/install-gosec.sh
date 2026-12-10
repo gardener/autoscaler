@@ -35,8 +35,6 @@ declare -A checksums=(
   ["darwin_arm64"]="8a7c86702a4fb1e0c02cc8b289ea5fc252afd756b047c77baaf3b243846f9aa4"
   ["linux_amd64"]="ca099f42e37bc8f98ae54c23238e2b81b973c6d6a60c25c34da03f0292af0f32"
   ["linux_arm64"]="fc1b7713a59093b50a9e7329a774a98ba4c2f89b6a7a8b0e305d6d228e86560b"
-  ["linux_ppc64le"]="4bc3f854462636f699e4837c9477a047a137bf620947d39a1bb2b3281e583889"
-  ["linux_s390x"]="f0828bdd7e59ef2e1324d9a6d81e55e670d35c962ac96cf8e6e9ac5e0fef7a67"
 )
 
 key="${platform}_${arch}"
