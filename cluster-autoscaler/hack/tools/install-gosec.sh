@@ -29,7 +29,7 @@ case $(uname -m) in
     ;;
 esac
 
-# FORK-CHANGE : SHA256 checksums for gosec ${version} — update when bumping GOSEC_VERSION in tools.mk
+# SHA256 checksums for gosec ${version} — update when bumping GOSEC_VERSION in tools.mk
 declare -A checksums=(
   ["darwin_amd64"]="ae87db4b077398474e4ecc70a7e4568bf3ecab1697894f0e9cdfb62e5d2ec8e8"
   ["darwin_arm64"]="8a7c86702a4fb1e0c02cc8b289ea5fc252afd756b047c77baaf3b243846f9aa4"
@@ -56,7 +56,7 @@ function cleanup {
 trap cleanup EXIT ERR INT TERM
 echo "Downloading from: https://github.com/securego/gosec/releases/download/${version}/${file_name}"
 curl -L -o ${temp_dir}/${file_name} "https://github.com/securego/gosec/releases/download/${version}/${file_name}"
-# FORK-CHANGE : verify the downloaded file against the pinned SHA256 for this platform/arch; aborts on mismatch
+# Verify the downloaded file against the pinned SHA256 for this platform/arch; aborts on mismatch
 echo "${expected_sha256}  ${temp_dir}/${file_name}" | sha256sum --check
 
 tar -xzm -C "${temp_dir}" -f "${temp_dir}/${file_name}"
