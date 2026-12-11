@@ -32,7 +32,9 @@ import (
 )
 
 const (
-	testNamespace = "test-namespace"
+	testNamespace    = "test-namespace"
+	labelTestPool    = "test-pool"
+	testInstanceType = "test-instance-type"
 )
 
 func newMachineDeployments(

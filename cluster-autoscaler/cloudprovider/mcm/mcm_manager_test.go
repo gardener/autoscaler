@@ -48,9 +48,7 @@ import (
 )
 
 const (
-	testProviderID   = "aws:///test-zone/i-real-machine"
-	labelTestPool    = "test-pool"
-	testInstanceType = "test-instance-type"
+	testProviderID = "aws:///test-zone/i-real-machine"
 )
 
 func TestBuildGenericLabels(t *testing.T) {
