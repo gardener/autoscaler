@@ -43,6 +43,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	utilerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/autoscaler/cluster-autoscaler/config"
 	"k8s.io/autoscaler/cluster-autoscaler/config/dynamic"
 	"k8s.io/autoscaler/cluster-autoscaler/core/scaledown/eligibility"
 	v1appslister "k8s.io/client-go/listers/apps/v1"
@@ -75,7 +76,6 @@ import (
 	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
-	"k8s.io/client-go/tools/clientcmd"
 	"k8s.io/klog/v2"
 	kubeletapis "k8s.io/kubelet/pkg/apis"
 	//	"github.com/gardener/machine-controller-manager/pkg/util/provider/"
@@ -196,10 +196,10 @@ func createMCMManagerInternal(discoveryOpts cloudprovider.NodeGroupDiscoveryOpti
 	var namespace = os.Getenv("CONTROL_NAMESPACE")
 
 	// controlKubeconfig is the cluster where the machine objects are deployed
-	controlKubeconfig, err := clientcmd.BuildConfigFromFlags("", "")
+	controlKubeconfig, err := config.RESTConfigFromKubeconfigFile("")
 	if err != nil {
 		controlKubeconfigPath := os.Getenv("CONTROL_KUBECONFIG")
-		controlKubeconfig, err = clientcmd.BuildConfigFromFlags("", controlKubeconfigPath)
+		controlKubeconfig, err = config.RESTConfigFromKubeconfigFile(controlKubeconfigPath)
 		if err != nil {
 			return nil, err
 		}
@@ -256,7 +256,7 @@ func createMCMManagerInternal(discoveryOpts cloudprovider.NodeGroupDiscoveryOpti
 
 		// targetKubeconfig for the cluster for which nodes will be managed
 		targetKubeconfigPath := os.Getenv("TARGET_KUBECONFIG")
-		targetKubeconfig, err := clientcmd.BuildConfigFromFlags("", targetKubeconfigPath)
+		targetKubeconfig, err := config.RESTConfigFromKubeconfigFile(targetKubeconfigPath)
 		if err != nil {
 			return nil, err
 		}
@@ -719,13 +719,17 @@ func (m *McmManager) GetMachineDeploymentNodeTemplate(nodeGroupName string) (*no
 		}
 
 		if nodeTemplateAttributes := mc.NodeTemplate; nodeTemplateAttributes != nil {
-
 			err := validateNodeTemplate(nodeTemplateAttributes)
 			if err != nil {
 				return nil, fmt.Errorf("nodeTemplate validation error in MachineClass %s : %s", mc.Name, err)
 			}
 
-			filteredNodes := filterOutNodes(nodes, nodeTemplateAttributes.InstanceType)
+			machines, err := m.getMachinesForMachineDeployment(md.Name)
+			if err != nil {
+				return nil, fmt.Errorf("unable to get machines for machineDeployment %q: %v", md.Name, err)
+			}
+
+			filteredNodes := filterOutNodes(nodes, machines, nodeTemplateAttributes.InstanceType)
 
 			if len(filteredNodes) > 0 {
 				klog.V(1).Infof("Nodes already existing in the worker pool %s", workerPool)
@@ -881,10 +885,18 @@ func (m *McmManager) getMachinesForMachineDeployment(mdName string) ([]*v1alpha1
 	return m.machineLister.Machines(m.namespace).List(label)
 }
 
-func filterOutNodes(nodes []*v1.Node, instanceType string) []*v1.Node {
+func filterOutNodes(nodes []*v1.Node, machines []*v1alpha1.Machine, instanceType string) []*v1.Node {
 	var filteredNodes []*v1.Node
+
+	validNodesSet := sets.New[string]()
+	for _, mc := range machines {
+		validNodesSet.Insert(mc.Labels[v1alpha1.NodeLabelKey])
+	}
+
 	for _, node := range nodes {
-		if node.Status.Capacity != nil && getInstanceTypeForNode(node) == instanceType {
+		if node.Status.Capacity != nil &&
+			getInstanceTypeForNode(node) == instanceType &&
+			validNodesSet.Has(node.Name) {
 			filteredNodes = append(filteredNodes, node)
 		}
 	}
@@ -1038,8 +1050,9 @@ func (m *McmManager) getMachineInfo(node *apiv1.Node) (*machineInfo, error) {
 		nodeID := strings.Split(node.Spec.ProviderID, "/")
 		// If registered, the ID will match the cloudprovider instance ID.
 		// If unregistered, the ID will match the machine name.
-		if machineID[len(machineID)-1] == nodeID[len(nodeID)-1] ||
-			nodeID[len(nodeID)-1] == machine.Name {
+		if (machineID[len(machineID)-1] == nodeID[len(nodeID)-1] ||
+			nodeID[len(nodeID)-1] == machine.Name) &&
+			machine.Labels[v1alpha1.NodeLabelKey] == node.Name {
 			machineName = machine.Name
 			machineNamespace = machine.Namespace
 			// machines that are preserved in failed phase will also have isFailedOrTerminating value set to true.
