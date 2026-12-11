@@ -887,12 +887,16 @@ func (m *McmManager) getMachinesForMachineDeployment(mdName string) ([]*v1alpha1
 
 func filterOutNodes(nodes []*v1.Node, machines []*v1alpha1.Machine, instanceType string) []*v1.Node {
 	var filteredNodes []*v1.Node
+
+	validNodesSet := sets.New[string]()
+	for _, mc := range machines {
+		validNodesSet.Insert(mc.Labels[v1alpha1.NodeLabelKey])
+	}
+
 	for _, node := range nodes {
 		if node.Status.Capacity != nil &&
 			getInstanceTypeForNode(node) == instanceType &&
-			slices.ContainsFunc(machines, func(mc *v1alpha1.Machine) bool {
-				return mc.Labels[v1alpha1.NodeLabelKey] == node.Name
-			}) {
+			validNodesSet.Has(node.Name) {
 			filteredNodes = append(filteredNodes, node)
 		}
 	}
