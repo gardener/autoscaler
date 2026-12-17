@@ -1048,11 +1048,13 @@ func (m *McmManager) getMachineInfo(node *apiv1.Node) (*machineInfo, error) {
 	for _, machine := range machines {
 		machineID := strings.Split(machine.Spec.ProviderID, "/")
 		nodeID := strings.Split(node.Spec.ProviderID, "/")
-		// If registered, the ID will match the cloudprovider instance ID.
-		// If unregistered, the ID will match the machine name.
-		if (machineID[len(machineID)-1] == nodeID[len(nodeID)-1] ||
-			nodeID[len(nodeID)-1] == machine.Name) &&
-			machine.Labels[v1alpha1.NodeLabelKey] == node.Name {
+		// If registered, the ID will match the cloudprovider instance ID
+		// and the machine nodeLabel should match the node name.
+		isRegisteredNode := machineID[len(machineID)-1] == nodeID[len(nodeID)-1] && machine.Labels[v1alpha1.NodeLabelKey] == node.Name
+		// If unregistered, the ID will match the machine name and the machine
+		// should not have the nodeLabel.
+		isUnregisteredNode := nodeID[len(nodeID)-1] == machine.Name && machine.Labels[v1alpha1.NodeLabelKey] == ""
+		if isRegisteredNode || isUnregisteredNode {
 			machineName = machine.Name
 			machineNamespace = machine.Namespace
 			// machines that are preserved in failed phase will also have isFailedOrTerminating value set to true.
