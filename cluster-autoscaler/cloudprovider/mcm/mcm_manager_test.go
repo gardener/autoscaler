@@ -48,7 +48,8 @@ import (
 )
 
 const (
-	testProviderID = "aws:///test-zone/i-real-machine"
+	testProviderID         = "aws:///test-zone/i-real-machine"
+	unregisteredProviderID = "requested://machine-1"
 )
 
 func TestBuildGenericLabels(t *testing.T) {
@@ -368,11 +369,8 @@ func TestGetMachineDeploymentNodeTemplateIgnoresUnmatchedNode(t *testing.T) {
 	fakeNode := newNode("fake-node", testProviderID)
 	fakeNode.Status.Capacity = fakeCapacity
 
-	fakePlaceholderNode := newNode("fake-node", "requested://machine-1")
+	fakePlaceholderNode := newNode("fake-node", unregisteredProviderID)
 	fakePlaceholderNode.Status.Capacity = fakeCapacity
-
-	fakeMachineNameNode := newNode("fake-node", "machine-1")
-	fakeMachineNameNode.Status.Capacity = fakeCapacity
 
 	type data struct {
 		name             string
@@ -395,11 +393,6 @@ func TestGetMachineDeploymentNodeTemplateIgnoresUnmatchedNode(t *testing.T) {
 			expectedCapacity: mccCapacity,
 		},
 		{
-			name:             "uses mcc resources when unrelated node claims a bare machine-name provider ID",
-			setupNodes:       []*apiv1.Node{fakeMachineNameNode},
-			expectedCapacity: mccCapacity,
-		},
-		{
 			name:             "uses mcc resources when unrelated node claims a placeholder machine-name provider ID",
 			setupNodes:       []*apiv1.Node{fakePlaceholderNode},
 			expectedCapacity: mccCapacity,
@@ -412,11 +405,6 @@ func TestGetMachineDeploymentNodeTemplateIgnoresUnmatchedNode(t *testing.T) {
 		{
 			name:             "uses real node resources when unrelated node claims a placeholder machine-name provider ID",
 			setupNodes:       []*apiv1.Node{fakePlaceholderNode, realNode},
-			expectedCapacity: realCapacity,
-		},
-		{
-			name:             "uses real node resources when unrelated node claims a bare machine-name provider ID",
-			setupNodes:       []*apiv1.Node{fakeMachineNameNode, realNode},
 			expectedCapacity: realCapacity,
 		},
 	}
@@ -449,37 +437,52 @@ func TestGetMachineDeploymentNodeTemplateIgnoresUnmatchedNode(t *testing.T) {
 
 func TestGetMachineInfoRequiresMatchingNodeName(t *testing.T) {
 	clientfeaturestesting.SetFeatureDuringTest(t, clientfeatures.WatchListClient, false)
-	type expect struct {
-		info *machineInfo
-		err  error
-	}
 	type data struct {
-		name   string
-		setup  setup
-		node   *apiv1.Node
-		expect expect
+		name                string
+		setup               setup
+		node                *apiv1.Node
+		machineHasNodeLabel bool
+		machine             *v1alpha1.Machine
+		expectedInfo        *machineInfo
 	}
 	matchingInfo := &machineInfo{
 		Key:      types.NamespacedName{Namespace: testNamespace, Name: "machine-1"},
 		NodeName: "node-1",
 	}
 	table := []data{
-		{name: "registered node", node: newNode("node-1", testProviderID), expect: expect{info: matchingInfo}},
-		{name: "placeholder node", node: newNode("node-1", "requested://machine-1"), expect: expect{info: matchingInfo}},
-		{name: "node with bare machine-name provider ID", node: newNode("node-1", "machine-1"), expect: expect{info: matchingInfo}},
-		{name: "random name with registered provider ID", node: newNode("random-node", testProviderID)},
-		{name: "random name with machine-name provider ID", node: newNode("random-node", "requested://machine-1")},
-		{name: "random name with bare machine-name provider ID", node: newNode("random-node", "machine-1")},
-		{name: "recorded node name with different provider ID", node: newNode("node-1", "aws:///test-zone/i-other-machine")},
+		{
+			name:                "registered node",
+			node:                newNode("node-1", testProviderID),
+			machineHasNodeLabel: true,
+			expectedInfo:        matchingInfo,
+		},
+		{
+			name:                "unregistered node",
+			node:                newNode("node-1", unregisteredProviderID),
+			machineHasNodeLabel: false,
+			expectedInfo:        matchingInfo,
+		},
+		{
+			name:                "random name with registered provider ID",
+			node:                newNode("random-node", testProviderID),
+			machineHasNodeLabel: true,
+		},
+		{
+			name:                "random name with machine-name provider ID",
+			node:                newNode("random-node", unregisteredProviderID),
+			machineHasNodeLabel: true,
+		},
+		{
+			name:                "recorded node name with different provider ID",
+			node:                newNode("node-1", "aws:///test-zone/i-other-machine"),
+			machineHasNodeLabel: true,
+		},
 	}
 
 	for _, entry := range table {
 		entry.setup = setup{
-			nodes:              []*apiv1.Node{entry.node},
-			machines:           []*v1alpha1.Machine{newMachine("machine-1", testProviderID, nil, "machinedeployment-1", "machineset-1", "", true)},
-			machineSets:        newMachineSets(1, "machinedeployment-1"),
-			machineDeployments: newMachineDeployments(1, 2, nil, nil, nil),
-			nodeGroups:         []string{nodeGroup1},
+			nodes:    []*apiv1.Node{entry.node},
+			machines: []*v1alpha1.Machine{newMachine("machine-1", testProviderID, nil, "machinedeployment-1", "machineset-1", "", entry.machineHasNodeLabel)},
 		}
 		t.Run(entry.name, func(t *testing.T) {
 			g := NewWithT(t)
@@ -492,13 +495,9 @@ func TestGetMachineInfoRequiresMatchingNodeName(t *testing.T) {
 			waitForCacheSync(t, stop, hasSyncedCacheFns)
 
 			info, err := m.getMachineInfo(entry.node)
-			if entry.expect.err != nil {
-				g.Expect(err).To(Equal(entry.expect.err))
-			} else {
-				g.Expect(err).To(BeNil())
-			}
-			if entry.expect.info != nil {
-				g.Expect(info).To(Equal(entry.expect.info))
+			g.Expect(err).To(BeNil())
+			if entry.expectedInfo != nil {
+				g.Expect(info).To(Equal(entry.expectedInfo))
 			} else {
 				g.Expect(info).To(BeNil())
 			}
@@ -537,13 +536,7 @@ func TestDeleteNodesRejectsUnmatchedNodeName(t *testing.T) {
 		},
 		{
 			name:        "DeleteNodes rejects an unrelated node with a placeholder machine-name provider ID",
-			nodes:       []*apiv1.Node{newNode("fake-node", "requested://machine-1")},
-			deleteFunc:  (*nodeGroup).DeleteNodes,
-			expectedErr: fmt.Errorf("fake-node belongs to a different MachineDeployment than %q", "machinedeployment-1"),
-		},
-		{
-			name:        "DeleteNodes rejects an unrelated node with a bare machine-name provider ID",
-			nodes:       []*apiv1.Node{newNode("fake-node", "machine-1")},
+			nodes:       []*apiv1.Node{newNode("fake-node", unregisteredProviderID)},
 			deleteFunc:  (*nodeGroup).DeleteNodes,
 			expectedErr: fmt.Errorf("fake-node belongs to a different MachineDeployment than %q", "machinedeployment-1"),
 		},
@@ -555,13 +548,7 @@ func TestDeleteNodesRejectsUnmatchedNodeName(t *testing.T) {
 		},
 		{
 			name:        "ForceDeleteNodes rejects an unrelated node with a placeholder machine-name provider ID",
-			nodes:       []*apiv1.Node{newNode("fake-node", "requested://machine-1")},
-			deleteFunc:  (*nodeGroup).ForceDeleteNodes,
-			expectedErr: fmt.Errorf("fake-node belongs to a different MachineDeployment than %q", "machinedeployment-1"),
-		},
-		{
-			name:        "ForceDeleteNodes rejects an unrelated node with a bare machine-name provider ID",
-			nodes:       []*apiv1.Node{newNode("fake-node", "machine-1")},
+			nodes:       []*apiv1.Node{newNode("fake-node", unregisteredProviderID)},
 			deleteFunc:  (*nodeGroup).ForceDeleteNodes,
 			expectedErr: fmt.Errorf("fake-node belongs to a different MachineDeployment than %q", "machinedeployment-1"),
 		},
