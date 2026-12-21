@@ -895,8 +895,8 @@ func filterOutNodes(nodes []*v1.Node, machines []*v1alpha1.Machine, instanceType
 
 	for _, node := range nodes {
 		if node.Status.Capacity != nil &&
-			getInstanceTypeForNode(node) == instanceType &&
-			validNodesSet.Has(node.Name) {
+			validNodesSet.Has(node.Name) &&
+			getInstanceTypeForNode(node) == instanceType {
 			filteredNodes = append(filteredNodes, node)
 		}
 	}
