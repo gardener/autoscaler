@@ -39,13 +39,14 @@ func CreateKubeClient(opts config.KubeClientOptions) kube_client.Interface {
 }
 
 // GetKubeConfig returns the rest config from AutoscalingOptions.KubeClientOptions.
-// FORK-CHANGE: Validate kubeconfig authentication before clients can read local credentials or send startup requests.
 func GetKubeConfig(opts config.KubeClientOptions) *rest.Config {
 	var kubeConfig *rest.Config
 	var err error
 
 	if opts.KubeConfigPath != "" {
 		klog.V(1).Infof("Using kubeconfig file: %s", opts.KubeConfigPath)
+		// FORK-CHANGE: Validate kubeconfig authentication before clients can read
+		// local credentials or send startup requests.
 		// use the current context in kubeconfig
 		kubeConfig, err = config.RESTConfigFromKubeconfigFile(opts.KubeConfigPath)
 		if err != nil {
