@@ -24,10 +24,7 @@ import (
 )
 
 func TestKubeconfigAuthenticationValidation(t *testing.T) {
-	const (
-		invalidTokenFile = "/var/run/secrets/kubernetes.io/serviceaccount/token"
-		validTokenFile   = "/var/run/secrets/gardener.cloud/generic-kubeconfig/token"
-	)
+	const validTokenFile = "/var/run/secrets/gardener.cloud/generic-kubeconfig/token"
 
 	tests := []struct {
 		name        string
@@ -47,8 +44,24 @@ func TestKubeconfigAuthenticationValidation(t *testing.T) {
 			authInfo: clientcmdapi.AuthInfo{Username: "test-user", Password: "dummy-password"},
 		},
 		{
-			name:        "invalid token file",
-			authInfo:    clientcmdapi.AuthInfo{TokenFile: invalidTokenFile},
+			name: "invalid token file",
+			authInfo: clientcmdapi.AuthInfo{
+				TokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+			},
+			errContains: "projected SA token cannot be requested",
+		},
+		{
+			name: "invalid token file with multiple / in path",
+			authInfo: clientcmdapi.AuthInfo{
+				TokenFile: "/var/run/secrets/kubernetes.io/serviceaccount//token",
+			},
+			errContains: "projected SA token cannot be requested",
+		},
+		{
+			name: "invalid token file with . in path",
+			authInfo: clientcmdapi.AuthInfo{
+				TokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/./token",
+			},
 			errContains: "projected SA token cannot be requested",
 		},
 		{
@@ -90,6 +103,13 @@ func TestKubeconfigAuthenticationValidation(t *testing.T) {
 				Config: map[string]string{"client-id": "test"},
 			}},
 			errContains: "auth-provider is not supported",
+		},
+		{
+			name: "authprovider with empty data",
+			authInfo: clientcmdapi.AuthInfo{AuthProvider: &clientcmdapi.AuthProviderConfig{
+				Name:   "",
+				Config: map[string]string{},
+			}},
 		},
 	}
 
