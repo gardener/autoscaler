@@ -18,6 +18,7 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"k8s.io/client-go/rest"
@@ -66,7 +67,7 @@ func validateConfig(config clientcmdapi.Config) error {
 			return fmt.Errorf("user %q: auth-provider is not supported", user)
 		case authInfo.Impersonate != "":
 			return fmt.Errorf("user %q: impersonation is not supported", user)
-		case authInfo.TokenFile != "" && strings.Contains(authInfo.TokenFile, serviceAccountTokenString):
+		case authInfo.TokenFile != "" && strings.Contains(filepath.Clean(authInfo.TokenFile), serviceAccountTokenString):
 			return fmt.Errorf("user %q: projected SA token cannot be requested", user)
 		}
 	}
