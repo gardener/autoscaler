@@ -41,7 +41,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	apiv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/autoscaler/cluster-autoscaler/cloudprovider"
 	kubeletapis "k8s.io/kubelet/pkg/apis"
@@ -350,7 +349,7 @@ func TestGetMachineDeploymentNodeTemplateIgnoresUnmatchedNode(t *testing.T) {
 		}
 
 		testMCC = &v1alpha1.MachineClass{
-			ObjectMeta: metav1.ObjectMeta{Name: "machineclass-1", Namespace: testNamespace},
+			ObjectMeta: v1.ObjectMeta{Name: "machineclass-1", Namespace: testNamespace},
 			NodeTemplate: &v1alpha1.NodeTemplate{
 				InstanceType: testInstanceType,
 				Region:       "test-region",
@@ -442,7 +441,6 @@ func TestGetMachineInfoRequiresMatchingNodeName(t *testing.T) {
 		setup               setup
 		node                *apiv1.Node
 		machineHasNodeLabel bool
-		machine             *v1alpha1.Machine
 		expectedInfo        *machineInfo
 	}
 	matchingInfo := &machineInfo{
@@ -514,19 +512,6 @@ func TestDeleteNodesRejectsUnmatchedNodeName(t *testing.T) {
 		expectedErr error
 	}
 
-	commonSetup := setup{
-		machines:           []*v1alpha1.Machine{newMachine("machine-1", testProviderID, nil, "machinedeployment-1", "machineset-1", "", true)},
-		machineSets:        newMachineSets(1, "machinedeployment-1"),
-		machineDeployments: newMachineDeployments(1, 2, nil, nil, nil),
-		nodeGroups:         []string{nodeGroup1},
-		targetCoreFakeResourceActions: &customfake.ResourceActions{
-			Node: customfake.Actions{Update: customfake.CreateFakeResponse(1, "unexpected node cordoning", 0)},
-		},
-		controlMachineFakeResourceActions: &customfake.ResourceActions{
-			MachineDeployment: customfake.Actions{Update: customfake.CreateFakeResponse(1, "unexpected machine deletion request", 0)},
-		},
-	}
-
 	table := []data{
 		{
 			name:        "DeleteNodes rejects an unrelated node with a matching cloud provider ID",
@@ -559,8 +544,19 @@ func TestDeleteNodesRejectsUnmatchedNodeName(t *testing.T) {
 			g := NewWithT(t)
 			stop := make(chan struct{})
 
-			testSetup := commonSetup
-			testSetup.nodes = entry.nodes
+			testSetup := setup{
+				machines:           []*v1alpha1.Machine{newMachine("machine-1", testProviderID, nil, "machinedeployment-1", "machineset-1", "", true)},
+				nodes:              entry.nodes,
+				machineSets:        newMachineSets(1, "machinedeployment-1"),
+				machineDeployments: newMachineDeployments(1, 2, nil, nil, nil),
+				nodeGroups:         []string{nodeGroup1},
+				targetCoreFakeResourceActions: &customfake.ResourceActions{
+					Node: customfake.Actions{Update: customfake.CreateFakeResponse(1, "unexpected node cordoning", 0)},
+				},
+				controlMachineFakeResourceActions: &customfake.ResourceActions{
+					MachineDeployment: customfake.Actions{Update: customfake.CreateFakeResponse(1, "unexpected machine deletion request", 0)},
+				},
+			}
 
 			controlMachineObjects, targetCoreObjects, controlAppsObjects := setupEnv(&testSetup)
 			m, trackers, hasSyncedCacheFns := createMcmManager(t, stop, testNamespace, testSetup.nodeGroups, controlMachineObjects, targetCoreObjects, controlAppsObjects)
@@ -579,16 +575,16 @@ func TestDeleteNodesRejectsUnmatchedNodeName(t *testing.T) {
 			g.Expect(testSetup.controlMachineFakeResourceActions.MachineDeployment.Update.IsFakingEnabled()).To(BeTrue())
 			g.Expect(testSetup.targetCoreFakeResourceActions.Node.Update.IsFakingEnabled()).To(BeTrue())
 
-			deployment, err := m.machineClient.MachineDeployments(m.namespace).Get(context.Background(), "machinedeployment-1", metav1.GetOptions{})
+			deployment, err := m.machineClient.MachineDeployments(m.namespace).Get(context.Background(), "machinedeployment-1", v1.GetOptions{})
 			g.Expect(err).ToNot(HaveOccurred())
 
 			g.Expect(deployment.Annotations).ToNot(HaveKey(machineutils.TriggerDeletionByMCM))
 
-			machine, err := m.machineClient.Machines(m.namespace).Get(context.Background(), "machine-1", metav1.GetOptions{})
+			machine, err := m.machineClient.Machines(m.namespace).Get(context.Background(), "machine-1", v1.GetOptions{})
 			g.Expect(err).ToNot(HaveOccurred())
 			g.Expect(machine.DeletionTimestamp).To(BeNil())
 
-			node, err := m.nodeInterface.Get(context.Background(), testSetup.nodes[0].Name, metav1.GetOptions{})
+			node, err := m.nodeInterface.Get(context.Background(), testSetup.nodes[0].Name, v1.GetOptions{})
 			g.Expect(err).ToNot(HaveOccurred())
 			g.Expect(node.Spec.Unschedulable).To(BeFalse())
 		})
