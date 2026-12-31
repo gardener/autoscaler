@@ -838,7 +838,7 @@ func TestGetOptions(t *testing.T) {
 			"should fallback to MachineCreationTimeout when neither MaxNodeProvisionTimeAnnotation nor MachineEffectiveCreationTimeoutAnnotation are set",
 			setup{
 				machineDeployments: []*v1alpha1.MachineDeployment{
-					&v1alpha1.MachineDeployment{
+					{
 						TypeMeta: metav1.TypeMeta{
 							APIVersion: "machine.sapcloud.io",
 							Kind:       "MachineDeployment",
