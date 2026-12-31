@@ -789,7 +789,7 @@ func TestGetOptions(t *testing.T) {
 					2,
 					nil,
 					map[string]string{
-						MachineEffectiveCreationTimeoutAnnotation: "7m",
+						v1alpha1.AnnotationKeyMachineEffectiveCreationTimeout: "7m",
 					},
 					nil,
 				),
@@ -816,8 +816,8 @@ func TestGetOptions(t *testing.T) {
 					2,
 					nil,
 					map[string]string{
-						MaxNodeProvisionTimeAnnotation:            "3m",
-						MachineEffectiveCreationTimeoutAnnotation: "9m",
+						MaxNodeProvisionTimeAnnotation:                        "3m",
+						v1alpha1.AnnotationKeyMachineEffectiveCreationTimeout: "9m",
 					},
 					nil,
 				),
@@ -830,6 +830,45 @@ func TestGetOptions(t *testing.T) {
 					ScaleDownUnneededTime:            ngAutoScalingOpDefaults.ScaleDownUnneededTime,
 					ScaleDownUnreadyTime:             ngAutoScalingOpDefaults.ScaleDownUnreadyTime,
 					MaxNodeProvisionTime:             9 * time.Minute,
+					IgnoreDaemonSetsUtilization:      ngAutoScalingOpDefaults.IgnoreDaemonSetsUtilization,
+					ZeroOrMaxNodeScaling:             ngAutoScalingOpDefaults.ZeroOrMaxNodeScaling,
+				},
+				err: nil,
+			},
+		},
+		{
+			"should fallback to MachineCreationTimeout when neither MaxNodeProvisionTimeAnnotation nor MachineEffectiveCreationTimeoutAnnotation are set",
+			setup{
+				machineDeployments: []*v1alpha1.MachineDeployment{
+					&v1alpha1.MachineDeployment{
+						TypeMeta: metav1.TypeMeta{
+							APIVersion: "machine.sapcloud.io",
+							Kind:       "MachineDeployment",
+						},
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "machinedeployment-1",
+							Namespace: testNamespace,
+						},
+						Spec: v1alpha1.MachineDeploymentSpec{
+							Template: v1alpha1.MachineTemplateSpec{
+								Spec: v1alpha1.MachineSpec{
+									MachineConfiguration: &v1alpha1.MachineConfiguration{
+										MachineCreationTimeout: &metav1.Duration{Duration: 20 * time.Minute},
+									},
+								},
+							},
+						},
+					},
+				},
+				nodeGroups: []string{nodeGroup1},
+			},
+			expect{
+				ngOptions: &config.NodeGroupAutoscalingOptions{
+					ScaleDownUtilizationThreshold:    ngAutoScalingOpDefaults.ScaleDownUtilizationThreshold,
+					ScaleDownGpuUtilizationThreshold: ngAutoScalingOpDefaults.ScaleDownGpuUtilizationThreshold,
+					ScaleDownUnneededTime:            ngAutoScalingOpDefaults.ScaleDownUnneededTime,
+					ScaleDownUnreadyTime:             ngAutoScalingOpDefaults.ScaleDownUnreadyTime,
+					MaxNodeProvisionTime:             20 * time.Minute,
 					IgnoreDaemonSetsUtilization:      ngAutoScalingOpDefaults.IgnoreDaemonSetsUtilization,
 					ZeroOrMaxNodeScaling:             ngAutoScalingOpDefaults.ZeroOrMaxNodeScaling,
 				},
