@@ -1521,6 +1521,13 @@ The scale-up would stay blocked for such pod(s) for maximum `max-node-provision-
 
 Refer issue https://github.com/gardener/autoscaler/issues/154 to track changes made for early-backoff enablement
 
+### How is MaxNodeProvisionTime computed for backoff due to creation timeout?
+
+CA determines `MaxNodeProvisionTime` by checking the following values in order of precedence, using the first populated value:
+1. If the machine deployment for the corresponding nodegroup has `node.machine.sapcloud.io/effective-creation-timeout` annotation
+2. If the machine deployment for the corresponding nodegroup has `autoscaler.gardener.cloud/max-node-provision-time` annotation (to be deprecated in a future gardener release)
+3. If the machine deployment for the corresponding nodegroup has `mcd.Spec.Template.Spec.MachineConfiguration.MachineCreationTimeout` populated
+
 ## For Developer
 ### How do I sync gardener autoscaler with an upstream autoscaler minor release?
 

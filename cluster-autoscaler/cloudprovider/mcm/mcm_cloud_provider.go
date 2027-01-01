@@ -535,37 +535,58 @@ func (ngImpl *nodeGroup) Nodes() ([]cloudprovider.Instance, error) {
 // Implementation optional.
 func (ngImpl *nodeGroup) GetOptions(defaults config.NodeGroupAutoscalingOptions) (*config.NodeGroupAutoscalingOptions, error) {
 	options := defaults
-	mcdAnnotations, err := ngImpl.mcmManager.GetMachineDeploymentAnnotations(ngImpl.Name)
+	mcd, err := ngImpl.mcmManager.GetMachineDeploymentObject(ngImpl.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	if _, ok := mcdAnnotations[ScaleDownUtilizationThresholdAnnotation]; ok {
-		if floatVal, err := strconv.ParseFloat(mcdAnnotations[ScaleDownUtilizationThresholdAnnotation], 64); err == nil {
+	if _, ok := mcd.Annotations[ScaleDownUtilizationThresholdAnnotation]; ok {
+		if floatVal, err := strconv.ParseFloat(mcd.Annotations[ScaleDownUtilizationThresholdAnnotation], 64); err == nil {
 			options.ScaleDownUtilizationThreshold = floatVal
 		}
 	}
-	if _, ok := mcdAnnotations[ScaleDownGpuUtilizationThresholdAnnotation]; ok {
-		if floatVal, err := strconv.ParseFloat(mcdAnnotations[ScaleDownGpuUtilizationThresholdAnnotation], 64); err == nil {
+	if _, ok := mcd.Annotations[ScaleDownGpuUtilizationThresholdAnnotation]; ok {
+		if floatVal, err := strconv.ParseFloat(mcd.Annotations[ScaleDownGpuUtilizationThresholdAnnotation], 64); err == nil {
 			options.ScaleDownGpuUtilizationThreshold = floatVal
 		}
 	}
-	if _, ok := mcdAnnotations[ScaleDownUnneededTimeAnnotation]; ok {
-		if durationVal, err := time.ParseDuration(mcdAnnotations[ScaleDownUnneededTimeAnnotation]); err == nil {
+	if _, ok := mcd.Annotations[ScaleDownUnneededTimeAnnotation]; ok {
+		if durationVal, err := time.ParseDuration(mcd.Annotations[ScaleDownUnneededTimeAnnotation]); err == nil {
 			options.ScaleDownUnneededTime = durationVal
 		}
 	}
-	if _, ok := mcdAnnotations[ScaleDownUnreadyTimeAnnotation]; ok {
-		if durationVal, err := time.ParseDuration(mcdAnnotations[ScaleDownUnreadyTimeAnnotation]); err == nil {
+	if _, ok := mcd.Annotations[ScaleDownUnreadyTimeAnnotation]; ok {
+		if durationVal, err := time.ParseDuration(mcd.Annotations[ScaleDownUnreadyTimeAnnotation]); err == nil {
 			options.ScaleDownUnreadyTime = durationVal
 		}
 	}
-	if _, ok := mcdAnnotations[MaxNodeProvisionTimeAnnotation]; ok {
-		if durationVal, err := time.ParseDuration(mcdAnnotations[MaxNodeProvisionTimeAnnotation]); err == nil {
-			options.MaxNodeProvisionTime = durationVal
+
+	if durationVal := getMaxNodeProvisionTime(mcd); durationVal != nil {
+		options.MaxNodeProvisionTime = *durationVal
+	}
+
+	return &options, nil
+}
+
+func getMaxNodeProvisionTime(mcd *v1alpha1.MachineDeployment) *time.Duration {
+	if _, ok := mcd.Annotations[v1alpha1.AnnotationKeyMachineEffectiveCreationTimeout]; ok {
+		if durationVal, err := time.ParseDuration(mcd.Annotations[v1alpha1.AnnotationKeyMachineEffectiveCreationTimeout]); err == nil {
+			return &durationVal
 		}
 	}
-	return &options, nil
+
+	if _, ok := mcd.Annotations[MaxNodeProvisionTimeAnnotation]; ok { // deprecated: will be removed in future release.
+		if durationVal, err := time.ParseDuration(mcd.Annotations[MaxNodeProvisionTimeAnnotation]); err == nil {
+			return &durationVal
+		}
+	}
+
+	if mcd.Spec.Template.Spec.MachineConfiguration != nil &&
+		mcd.Spec.Template.Spec.MachineConfiguration.MachineCreationTimeout != nil {
+		return &mcd.Spec.Template.Spec.MachineConfiguration.MachineCreationTimeout.Duration
+	}
+
+	return nil
 }
 
 // TemplateNodeInfo returns a node template for this node group.
