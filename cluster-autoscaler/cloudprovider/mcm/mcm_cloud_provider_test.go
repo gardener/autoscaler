@@ -122,10 +122,10 @@ func TestDeleteNodes(t *testing.T) {
 			},
 		},
 		{
-			"should scale down machine deployment to remove a placeholder node",
+			"should scale down machine deployment to remove a unregistered node",
 			setup{
 				nodes:              nil,
-				machines:           newMachines(1, "fakeID", nil, "machinedeployment-1", "machineset-1", []string{"3"}),
+				machines:           []*v1alpha1.Machine{newMachine("machine-1", "fakeID", nil, "machinedeployment-1", "machineset-1", "3", false)},
 				machineSets:        newMachineSets(1, "machinedeployment-1"),
 				machineDeployments: newMachineDeployments(1, 1, nil, nil, nil),
 				nodeGroups:         []string{nodeGroup2},
@@ -339,7 +339,7 @@ func TestForceDeleteNodes(t *testing.T) {
 			"should not delete a preserved machine whose backing node is unregistered",
 			setup{
 				nodes:              nil,
-				machines:           newMachines(1, "fakeID", preservedMachineStatus, "machinedeployment-1", "machineset-1", []string{"3"}),
+				machines:           []*v1alpha1.Machine{newMachine("machine-1", "fakeID", preservedMachineStatus, "machinedeployment-1", "machineset-1", "3", false)},
 				machineSets:        newMachineSets(1, "machinedeployment-1"),
 				machineDeployments: newMachineDeployments(1, 1, nil, nil, nil),
 				nodeGroups:         []string{nodeGroup2},
@@ -356,7 +356,7 @@ func TestForceDeleteNodes(t *testing.T) {
 			"should delete a non-preserved machine whose backing node is unregistered",
 			setup{
 				nodes:              nil,
-				machines:           newMachines(1, "fakeID", nil, "machinedeployment-1", "machineset-1", []string{"3"}),
+				machines:           []*v1alpha1.Machine{newMachine("machine-1", "fakeID", nil, "machinedeployment-1", "machineset-1", "3", false)},
 				machineSets:        newMachineSets(1, "machinedeployment-1"),
 				machineDeployments: newMachineDeployments(1, 1, nil, nil, nil),
 				nodeGroups:         []string{nodeGroup2},
@@ -374,10 +374,12 @@ func TestForceDeleteNodes(t *testing.T) {
 			setup{
 				nodes: nil,
 				machines: func() []*v1alpha1.Machine {
-					preserved := newMachines(1, "fakeID", preservedMachineStatus, "machinedeployment-1", "machineset-1", []string{"3"})
-					nonPreserved := newMachines(1, "fakeID", nil, "machinedeployment-1", "machineset-1", []string{"3"})
-					nonPreserved[0].Name = "machine-2"
-					nonPreserved[0].Spec.ProviderID = "fakeID/i2"
+					preserved := []*v1alpha1.Machine{newMachine(
+						"machine-1", "fakeID", preservedMachineStatus, "machinedeployment-1", "machineset-1", "3", false,
+					)}
+					nonPreserved := []*v1alpha1.Machine{newMachine(
+						"machine-2", "fakeID/i2", nil, "machinedeployment-1", "machineset-1", "3", false,
+					)}
 					return append(preserved, nonPreserved...)
 				}(),
 				machineSets:        newMachineSets(1, "machinedeployment-1"),
